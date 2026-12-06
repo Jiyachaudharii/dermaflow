@@ -118,6 +118,7 @@ SIIM-ISIC 2020 Challenge data, International Skin Imaging Collaboration (ISIC)
 (Rotemberg et al., *Scientific Data* 8, 34, 2021). The images are licensed per image under
 CC-BY or CC-BY-NC; DermaFlow shows each image's license and attribution. The metadata files
 in `data/` and the models trained on this data are for **non-commercial research use only**.
+The code is MIT-licensed; see [LICENSE](LICENSE) for what it does and doesn't cover.
 
 ## Authors
 
