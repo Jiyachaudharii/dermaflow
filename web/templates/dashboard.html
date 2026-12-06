@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% from "partials/macros.html" import status, klass  with context %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+<div class="df-head">
+  <div class="df-head-icon"><i class="bi bi-grid-1x2"></i></div>
+  <div><div class="df-kicker">Research environment</div><h1>Dashboard overview</h1></div>
+  <div class="actions">
+    <a class="btn btn-primary btn-sm" href="{{ url_for('cases.new') }}"><i class="bi bi-plus-lg"></i> New case</a>
+  </div>
+</div>
+
+<div class="df-tiles">
+  <a class="df-tile" href="{{ url_for('profiles.index') }}"><div class="label"><i class="bi bi-people"></i>Research profiles</div>
+    <div class="value">{{ stats.subjects | num }}</div><div class="sub">pseudonymous subjects</div></a>
+  <a class="df-tile" href="{{ url_for('images.index') }}"><div class="label"><i class="bi bi-images"></i>Images available</div>
+    <div class="value">{{ stats.images | num }}</div><div class="sub">{{ stats.lesions | num }} distinct lesions</div></a>
+  <a class="df-tile" href="{{ url_for('cases.index') }}"><div class="label"><i class="bi bi-folder2-open"></i>Cases</div>
+    <div class="value">{{ stats.cases | num }}</div><div class="sub">{{ stats.analyses | num }} analyses saved</div></a>
+  <a class="df-tile" href="{{ url_for('cases.index', status='ANALYZED') }}"><div class="label"><i class="bi bi-hourglass-split"></i>Pending review</div>
+    <div class="value">{{ stats.pending_review | num }}</div><div class="sub">analyzed or in review</div></a>
+  <div class="df-tile"><div class="label"><i class="bi bi-cpu"></i>Images analyzed</div>
+    <div class="value">{{ stats.images_analyzed | num }}</div><div class="sub">{{ stats.agent_steps | num }} agent steps logged</div></div>
+  {% if model %}
+  <div class="df-tile"><div class="label"><i class="bi bi-activity"></i>Model AUC (out-of-fold)</div>
+    <div class="value">{{ '%.4f' % model.oof_auc }}</div>
+    <div class="sub">{{ model.model_name }} v{{ model.version }} · folds {{ '%.3f' % model.fold_auc_mean }} ± {{ '%.3f' % model.fold_auc_std }}</div></div>
+  {% endif %}
+</div>
+
+<div class="df-card">
+  <header><i class="bi bi-diagram-3"></i>Case pipeline</header>
+  <div class="df-path" style="margin:12px 16px">
+    {% for s in STATUS_FLOW %}
+      <a class="text-decoration-none" href="{{ url_for('cases.index', status=s) }}">{{ STATUS_LABELS[s] }} · <b>{{ statuses.get(s, 0) }}</b></a>
+    {% endfor %}
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-6">
+    <div class="df-card h-100">
+      <header><i class="bi bi-bar-chart"></i>Images by anatomical site
+        <span class="tools"><a class="df-tablelink" data-bs-toggle="collapse" href="#tbl-site">Table view</a></span></header>
+      <div class="body">
+        <div class="df-chart"><canvas id="chart-site" aria-label="Bar chart of image counts by anatomical site" role="img"></canvas></div>
+        <div class="collapse mt-2" id="tbl-site">
+          <table class="df-table"><thead><tr><th>Site</th><th class="text-end">Images</th><th class="text-end">Malignant</th></tr></thead>
+          <tbody>{% for r in by_site %}<tr><td>{{ r.label }}</td><td class="text-end">{{ r.images | num }}</td><td class="text-end">{{ r.malignant | num }}</td></tr>{% endfor %}</tbody></table>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="df-card h-100">
+      <header><i class="bi bi-bar-chart"></i>Malignant rate by age band
+        <span class="tools"><a class="df-tablelink" data-bs-toggle="collapse" href="#tbl-age">Table view</a></span></header>
+      <div class="body">
+        <div class="df-chart"><canvas id="chart-age" aria-label="Bar chart of malignant rate by age band" role="img"></canvas></div>
+        <div class="df-note mt-1">From the dataset's ground-truth labels (research use). Overall rate 1.8%. Small bands (see n) are noisy.</div>
+        <div class="collapse mt-2" id="tbl-age">
+          <table class="df-table"><thead><tr><th>Age band</th><th class="text-end">Images</th><th class="text-end">Malignant</th><th class="text-end">Rate</th></tr></thead>
+          <tbody>{% for r in by_age %}<tr><td>{{ r.label }}</td><td class="text-end">{{ r.images | num }}</td><td class="text-end">{{ r.malignant | num }}</td><td class="text-end">{{ (r.malignant / r.images) | pct(2) }}</td></tr>{% endfor %}</tbody></table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3 mt-0">
+  <div class="col-lg-6">
+    <div class="df-card h-100">
+      <header><i class="bi bi-hourglass-split"></i>Awaiting review</header>
+      {% if review %}
+      <table class="df-table"><thead><tr><th>Case</th><th>Subject</th><th>Latest result</th><th>Status</th></tr></thead><tbody>
+        {% for c in review %}<tr><td><a href="{{ url_for('cases.detail', case_id=c.case_id) }}">{{ c.case_number }}</a><div class="df-note">{{ c.title }}</div></td>
+          <td>{{ c.subject_id }}</td><td>{{ klass(c.latest_class) }}</td><td>{{ status(c.status) }}</td></tr>{% endfor %}
+      </tbody></table>
+      {% else %}<div class="df-empty">No cases are waiting for review. Analyzed cases appear here.</div>{% endif %}
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="df-card h-100">
+      <header><i class="bi bi-clock-history"></i>Recent activity
+        <span class="tools"><a href="{{ url_for('activity.index') }}">All activity</a></span></header>
+      {% if recent %}
+      <ul class="df-timeline">{% for a in recent %}
+        <li><a href="{{ url_for('cases.detail', case_id=a.case_id) }}">{{ a.case_number }}</a> ·
+          {% if a.activity_type == 'STATUS_CHANGE' %}{{ STATUS_LABELS.get(a.old_status) }} → {{ STATUS_LABELS.get(a.new_status) }}{% else %}{{ a.detail }}{% endif %}
+          <div class="meta">{{ a.actor }} · {{ a.created_at | when }}</div></li>{% endfor %}
+      </ul>
+      {% else %}<div class="df-empty">No activity yet. Open a case to get started.</div>{% endif %}
+    </div>
+  </div>
+</div>
+
+<script type="application/json" id="data-site">{{ by_site | tojson }}</script>
+<script type="application/json" id="data-age">{{ by_age | tojson }}</script>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='vendor/chartjs/chart.umd.min.js') }}"></script>
+<script src="{{ url_for('static', filename='js/charts.js') }}"></script>
+{% endblock %}

@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% from "partials/macros.html" import pager  with context %}
+{% block title %}Research profiles{% endblock %}
+{% block content %}
+<div class="df-head">
+  <div class="df-head-icon subject"><i class="bi bi-people"></i></div>
+  <div><div class="df-kicker">Pseudonymous SIIM-ISIC subjects · no personal identifiers</div><h1>Research profiles</h1></div>
+</div>
+<div class="df-card">
+  <form class="df-filters" method="get">
+    <div><label>Subject ID</label><input class="form-control" name="q" value="{{ f.q }}" placeholder="IP_7279968"></div>
+    <div><label>Sex</label><select class="form-select" name="sex"><option value="">Any</option>
+      {% for s in ['female','male','unknown'] %}<option {{ 'selected' if f.sex == s }}>{{ s }}</option>{% endfor %}</select></div>
+    <div><label>Min. images</label><input class="form-control" type="number" min="1" name="min_images" value="{{ f.min_images }}" style="width:110px"></div>
+    <div><label>Sort by</label><select class="form-select" name="sort">
+      <option value="images" {{ 'selected' if f.sort == 'images' }}>Most images</option>
+      <option value="cases" {{ 'selected' if f.sort == 'cases' }}>Most cases</option>
+      <option value="id" {{ 'selected' if f.sort == 'id' }}>Subject ID</option></select></div>
+    <div><button class="btn btn-primary btn-sm">Apply</button> <a class="btn btn-link btn-sm" href="{{ url_for('profiles.index') }}">Reset</a></div>
+  </form>
+  <table class="df-table"><thead><tr><th>Subject</th><th>Sex</th><th>Age range</th><th class="text-end">Images</th><th class="text-end">Lesions</th><th class="text-end">Cases</th><th></th></tr></thead><tbody>
+  {% for s in items %}<tr>
+    <td><a href="{{ url_for('profiles.detail', subject_id=s.subject_id) }}"><b>{{ s.subject_id }}</b></a></td>
+    <td>{{ s.sex }}</td><td>{% if s.age_min %}{{ s.age_min }}{% if s.age_max != s.age_min %}–{{ s.age_max }}{% endif %}{% else %}unknown{% endif %}</td>
+    <td class="text-end">{{ s.n_images }}</td><td class="text-end">{{ s.n_lesions }}</td><td class="text-end">{{ s.n_cases }}</td>
+    <td class="text-end"><a class="btn btn-sm btn-outline-primary" href="{{ url_for('cases.new', subject_id=s.subject_id) }}">New case</a></td></tr>
+  {% else %}<tr><td colspan="7" class="df-empty">No subjects match these filters.</td></tr>{% endfor %}
+  </tbody></table>
+  {{ pager(pg, 'profiles.index') }}
+</div>
+{% endblock %}

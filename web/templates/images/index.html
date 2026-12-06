@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% from "partials/macros.html" import pager, thumb  with context %}
+{% block title %}Image library{% endblock %}
+{% block content %}
+<div class="df-head">
+  <div class="df-head-icon image"><i class="bi bi-images"></i></div>
+  <div><div class="df-kicker">SIIM-ISIC 2020 training images · served from the ISIC Archive</div><h1>Image library</h1></div>
+</div>
+<div class="df-card">
+  <form class="df-filters" method="get">
+    <div><label>Image ID</label><input class="form-control" name="q" value="{{ f.q }}" placeholder="ISIC_…" style="width:140px"></div>
+    <div><label>Subject</label><input class="form-control" name="subject" value="{{ f.subject }}" placeholder="IP_…" style="width:130px"></div>
+    <div><label>Lesion</label><input class="form-control" name="lesion" value="{{ f.lesion }}" placeholder="IL_…" style="width:120px"></div>
+    <div><label>Site</label><select class="form-select" name="site"><option value="">Any</option>
+      {% for s in sites %}<option {{ 'selected' if f.site == s }}>{{ s }}</option>{% endfor %}</select></div>
+    <div><label>Sex</label><select class="form-select" name="sex"><option value="">Any</option>
+      {% for s in ['female','male','unknown'] %}<option {{ 'selected' if f.sex == s }}>{{ s }}</option>{% endfor %}</select></div>
+    <div><label>Age</label><div class="d-flex gap-1"><input class="form-control" type="number" name="age_min" value="{{ f.age_min if f.age_min is not none }}" placeholder="min" style="width:70px">
+      <input class="form-control" type="number" name="age_max" value="{{ f.age_max if f.age_max is not none }}" placeholder="max" style="width:70px"></div></div>
+    <div class="form-check ms-1 mb-1"><input class="form-check-input" type="checkbox" name="labels" value="1" id="labels" {{ 'checked' if f.labels }}>
+      <label class="form-check-label" for="labels" style="font-size:12px">Show research labels</label></div>
+    <div><button class="btn btn-primary btn-sm">Apply</button> <a class="btn btn-link btn-sm" href="{{ url_for('images.index') }}">Reset</a></div>
+  </form>
+  {% if items %}<div class="df-grid">{% for i in items %}{{ thumb(i, f.labels) }}{% endfor %}</div>
+  {% else %}<div class="df-empty">No images match these filters.</div>{% endif %}
+  {{ pager(pg, 'images.index') }}
+</div>
+{% endblock %}

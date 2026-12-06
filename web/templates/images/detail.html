@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% from "partials/macros.html" import status, klass  with context %}
+{% block title %}{{ im.image_id }}{% endblock %}
+{% block content %}
+<div class="df-head">
+  <div class="df-head-icon image"><i class="bi bi-image"></i></div>
+  <div><div class="df-kicker">Dermoscopic image · {{ im.dataset_source }}</div><h1>{{ im.image_id }}</h1>
+    <div class="df-facts"><div>Subject<b><a href="{{ url_for('profiles.detail', subject_id=im.subject_id) }}">{{ im.subject_id }}</a></b></div>
+      <div>Lesion<b><a href="{{ url_for('images.index', lesion=im.lesion_id) }}">{{ im.lesion_id }}</a></b></div>
+      <div>Site<b>{{ im.anatom_site }}</b></div><div>Age<b>{{ im.age_approx or 'unknown' }}</b></div><div>Sex<b>{{ im.sex }}</b></div></div></div>
+  <div class="actions"><a class="btn btn-primary btn-sm" href="{{ url_for('cases.new', subject_id=im.subject_id, image_id=im.image_id) }}"><i class="bi bi-plus-lg"></i> New case with this image</a></div>
+</div>
+<div class="row g-3">
+  <div class="col-lg-5">
+    <div class="df-card"><div class="body">
+      <img class="df-hero-img" src="{{ im.thumbnail_url }}" alt="Dermoscopic image {{ im.image_id }}">
+      <div class="df-note mt-2"><a href="{{ im.image_url }}" target="_blank" rel="noopener">Open full-resolution image</a> (ISIC Archive)</div>
+      <div class="df-note mt-1">© {{ im.attribution }} · License {{ im.license }}</div>
+    </div></div>
+  </div>
+  <div class="col-lg-7">
+    <div class="df-card"><header><i class="bi bi-info-circle"></i>Details</header><div class="body">
+      <dl class="df-dl"><dt>CV fold</dt><dd>{{ im.cv_fold }} <span class="df-note">(scored by the model trained without this fold)</span></dd>
+        <dt>Research label</dt><dd>{% if show_label %}{{ klass(im.gt_benign_malignant) }} <span class="df-note">({{ im.gt_diagnosis }})</span>
+          {% else %}<a href="{{ url_for('images.detail', image_id=im.image_id, labels='1') }}">Show research label</a>{% endif %}</dd></dl>
+    </div></div>
+    <div class="df-card"><header><i class="bi bi-folder2-open"></i>Cases with this image <span class="count">({{ cases | length }})</span></header>
+      {% if cases %}<table class="df-table"><tbody>{% for c in cases %}<tr><td><a href="{{ url_for('cases.detail', case_id=c.case_id) }}">{{ c.case_number }}</a></td><td>{{ c.title }}</td><td>{{ status(c.status) }}</td></tr>{% endfor %}</tbody></table>
+      {% else %}<div class="df-empty">Not attached to any case.</div>{% endif %}
+      {% if open_cases %}<form class="df-filters border-top border-bottom-0" method="post" action="{{ url_for('cases.attach', case_id=open_cases[0].case_id) }}" id="attach-form">
+        <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="image_id" value="{{ im.image_id }}">
+        <input type="hidden" name="next" value="{{ request.path }}">
+        <div><label>Add to an open case of {{ im.subject_id }}</label>
+          <select class="form-select" name="case_id" data-attach-select>{% for c in open_cases %}<option value="{{ url_for('cases.attach', case_id=c.case_id) }}">{{ c.case_number }} · {{ c.title }}</option>{% endfor %}</select></div>
+        <div><button class="btn btn-outline-primary btn-sm">Attach</button></div></form>{% endif %}
+    </div>
+    <div class="df-card"><header><i class="bi bi-cpu"></i>AI analyses <span class="count">({{ analyses | length }})</span></header>
+      {% if analyses %}<table class="df-table"><tbody>{% for a in analyses %}<tr><td>#{{ a.analysis_id }}</td><td>{{ klass(a.predicted_class, a.malignant_probability) }}</td><td>{{ a.created_at | when }}</td></tr>{% endfor %}</tbody></table>
+      {% else %}<div class="df-empty">No analyses yet. AI analysis runs from a case once the agents are connected.</div>{% endif %}
+    </div>
+    {% if same_lesion %}<div class="df-card"><header><i class="bi bi-copy"></i>Other images of this lesion</header>
+      <div class="body d-flex gap-2">{% for s in same_lesion %}<a href="{{ url_for('images.detail', image_id=s.image_id) }}"><img src="{{ s.thumbnail_url }}" alt="{{ s.image_id }}" width="90" height="90" style="object-fit:cover;border-radius:6px"></a>{% endfor %}</div></div>{% endif %}
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/app.js') }}"></script>{% endblock %}

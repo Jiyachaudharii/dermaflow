@@ -1,0 +1,31 @@
+{% macro pager(pg, endpoint) -%}
+  {% set args = request.args.to_dict() %}
+  <div class="df-pager">
+    <span>{{ pg.total | num }} result{{ '' if pg.total == 1 else 's' }} · page {{ pg.page }} of {{ pg.pages }}</span>
+    <span class="ms-auto">
+      {% if pg.page > 1 %}{% set _ = args.update(page=pg.page - 1) %}
+        <a class="btn btn-sm btn-outline-secondary" href="{{ url_for(endpoint, **args) }}"><i class="bi bi-chevron-left"></i> Previous</a>{% endif %}
+      {% if pg.page < pg.pages %}{% set _ = args.update(page=pg.page + 1) %}
+        <a class="btn btn-sm btn-outline-secondary" href="{{ url_for(endpoint, **args) }}">Next <i class="bi bi-chevron-right"></i></a>{% endif %}
+    </span>
+  </div>
+{%- endmacro %}
+
+{% macro status(s) -%}<span class="df-status {{ s }}">{{ STATUS_LABELS.get(s, s) }}</span>{%- endmacro %}
+
+{% macro klass(c, p=None) -%}
+  {% if c == 'malignant' %}<span class="df-class malignant"><i class="bi bi-exclamation-triangle-fill"></i> Malignant</span>
+  {% elif c == 'benign' %}<span class="df-class benign"><i class="bi bi-check-circle-fill"></i> Benign</span>
+  {% else %}<span class="text-secondary">Not analyzed</span>{% endif %}
+  {% if p is not none %}<span class="text-secondary ms-1">p = {{ '%.4f' % p }}</span>{% endif %}
+{%- endmacro %}
+
+{% macro thumb(i, show_label=False) -%}
+  <a class="df-thumb" href="{{ url_for('images.detail', image_id=i.image_id, labels='1' if show_label else None) }}">
+    <img src="{{ i.thumbnail_url }}" alt="Dermoscopic image {{ i.image_id }}" loading="lazy">
+    <div class="cap"><b>{{ i.image_id }}</b>
+      <span class="muted">{{ i.anatom_site }}{% if i.age_approx %} · {{ i.age_approx }}y{% endif %}</span>
+      {% if show_label and i.gt_benign_malignant %}<br>{{ klass(i.gt_benign_malignant) }}{% endif %}
+    </div>
+  </a>
+{%- endmacro %}

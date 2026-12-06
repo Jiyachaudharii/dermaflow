@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+{% from "partials/macros.html" import status, klass  with context %}
+{% block title %}{{ c.case_number }}{% endblock %}
+{% block content %}
+<div class="df-head">
+  <div class="df-head-icon case"><i class="bi bi-folder2-open"></i></div>
+  <div><div class="df-kicker">Case · {{ c.priority | title }} priority</div><h1>{{ c.case_number }} · {{ c.title }}</h1>
+    <div class="df-facts"><div>Subject<b><a href="{{ url_for('profiles.detail', subject_id=c.subject_id) }}">{{ c.subject_id }}</a></b></div>
+      <div>Lesion<b>{{ c.lesion_id or '-' }}</b></div><div>Site<b>{{ c.anatom_site or '-' }}</b></div>
+      <div>Status<b>{{ status(c.status) }}</b></div><div>Opened by<b>{{ c.created_by }}</b></div><div>Opened<b>{{ c.created_at | when }}</b></div></div></div>
+  <div class="actions">
+    {% for s in next_status %}<form method="post" action="{{ url_for('cases.status', case_id=c.case_id) }}">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="status" value="{{ s }}">
+      <button class="btn btn-sm {{ 'btn-outline-secondary' if s == 'CLOSED' else 'btn-outline-primary' }}">
+        {% if s == 'CLOSED' %}<i class="bi bi-check2-square"></i> Close case{% elif c.status == 'CLOSED' %}<i class="bi bi-arrow-counterclockwise"></i> Reopen{% else %}Move to {{ STATUS_LABELS[s] }}{% endif %}</button></form>{% endfor %}
+  </div>
+</div>
+
+<div class="df-path">{% set cur = STATUS_FLOW.index(c.status) %}
+  {% for s in STATUS_FLOW %}<span class="{{ 'current' if loop.index0 == cur else ('done' if loop.index0 < cur) }}">{{ STATUS_LABELS[s] }}</span>{% endfor %}</div>
+
+<div class="row g-3">
+  <div class="col-xl-8">
+    <div class="df-card"><header><i class="bi bi-images"></i>Images <span class="count">({{ images | length }})</span></header>
+      {% if images %}<div class="df-grid">{% for i in images %}
+        <a class="df-thumb" href="{{ url_for('images.detail', image_id=i.image_id) }}"><img src="{{ i.thumbnail_url }}" alt="{{ i.image_id }}" loading="lazy">
+          <div class="cap"><b>{{ i.image_id }}</b><span class="muted">{{ i.anatom_site }} · added by {{ i.attached_by }}</span></div></a>{% endfor %}</div>
+      {% else %}<div class="df-empty">No images attached yet.</div>{% endif %}
+      {% if c.status != 'CLOSED' and candidates %}
+      <form class="df-filters border-top border-bottom-0" method="post" action="{{ url_for('cases.attach', case_id=c.case_id) }}">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <div><label>Attach an image of {{ c.subject_id }} ({{ candidates | length }} available)</label>
+          <select class="form-select" name="image_id" style="min-width:320px">{% for i in candidates %}
+            <option value="{{ i.image_id }}">{{ i.image_id }} · {{ i.anatom_site }}{{ ' · same lesion' if c.lesion_id and i.lesion_id == c.lesion_id }}</option>{% endfor %}</select></div>
+        <div><button class="btn btn-primary btn-sm"><i class="bi bi-paperclip"></i> Attach</button></div></form>{% endif %}
+    </div>
+
+    <div class="df-card" id="workflow"><header><i class="bi bi-cpu"></i>AI analysis <span class="count">({{ analyses | length }})</span>
+      <span class="tools">
+      {% if images and c.status in ('IMAGE_ATTACHED', 'ANALYZED', 'IN_REVIEW') %}
+        <form class="d-flex gap-2 align-items-center" method="post" action="{{ url_for('analysis.start', case_id=c.case_id) }}">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <select class="form-select form-select-sm" name="image_id" style="width:auto">{% for i in images %}<option>{{ i.image_id }}</option>{% endfor %}</select>
+          <button class="btn btn-sm btn-primary"><i class="bi bi-play-fill"></i> Analyze</button></form>
+      {% elif c.status == 'ANALYZING' %}<span class="df-note">Analysis running…</span>
+      {% elif c.status == 'CLOSED' %}<span class="df-note">Reopen the case to analyze</span>
+      {% else %}<span class="df-note">Attach an image to analyze</span>{% endif %}
+      </span></header>
+
+      {% if request.args.get('wf') %}
+      <div class="body border-bottom" data-workflow="{{ request.args.get('wf') }}" data-api="{{ url_for('analysis.workflow_status', wf=request.args.get('wf')) }}">
+        <div class="d-flex align-items-center gap-2 mb-2"><b>Agent workflow</b>
+          <span class="df-status ANALYZING" data-wf-status>Running</span>
+          <span class="df-note ms-auto">Coordinator → A2A tasks → MCP tools · <code>{{ request.args.get('wf') }}</code></span></div>
+        <ol class="df-steps" data-wf-steps><li class="df-note">Waiting for the Coordinator…</li></ol>
+      </div>
+      {% endif %}
+
+      {% if analyses %}
+        {% set a = analyses[0] %}
+        <div class="body border-bottom d-flex gap-3 flex-wrap">
+          {% if a.gradcam_path %}<figure class="m-0 text-center" style="width:180px">
+            <img src="{{ a.gradcam_path | gradcam_url }}" alt="Grad-CAM heatmap for {{ a.image_id }}" width="180" height="180" style="border-radius:8px">
+            <figcaption class="df-note mt-1">Grad-CAM · fold {{ a.fold_used }}</figcaption></figure>{% endif %}
+          <div style="flex:1;min-width:240px">
+            <div class="df-kicker">Latest result · analysis #{{ a.analysis_id }} · {{ a.image_id }}</div>
+            <div class="fs-5 my-1">{{ klass(a.predicted_class) }}</div>
+            <dl class="df-dl">
+              <dt>Malignant probability</dt><dd>{{ '%.4f' % a.malignant_probability }} <span class="df-note">(threshold {{ '%.4f' % a.decision_threshold }})</span></dd>
+              <dt>Percentile</dt><dd>{{ a.percentile }} <span class="df-note">among 33,126 training scores</span></dd>
+              <dt>Model</dt><dd>{{ a.model }} · fold {{ a.fold_used }} <span class="df-note">(never saw this patient)</span></dd>
+              <dt>Recorded by</dt><dd>{{ a.created_by }} · {{ a.created_at | when }}</dd></dl>
+            {% if a.malignant_probability < a.decision_threshold %}
+            <div class="alert alert-light border mt-2 mb-0 py-2 df-note"><i class="bi bi-info-circle"></i>
+              The score is below the decision threshold, so this heatmap is weak and often highlights background (hair, edges, ruler marks). Don't read it as an explanation.</div>{% endif %}
+          </div>
+        </div>
+        {% if analyses | length > 1 %}<table class="df-table"><thead><tr><th>#</th><th>Image</th><th>Result</th><th>Percentile</th><th>By</th><th>When</th></tr></thead><tbody>
+          {% for a in analyses[1:] %}<tr><td>{{ a.analysis_id }}</td><td>{{ a.image_id }}</td><td>{{ klass(a.predicted_class, a.malignant_probability) }}</td>
+            <td>{{ a.percentile or '-' }}</td><td>{{ a.created_by }}</td><td>{{ a.created_at | when }}</td></tr>{% endfor %}</tbody></table>{% endif %}
+        <div class="df-note px-3 py-2">Model confidence is not clinical certainty. {{ DISCLAIMER }}</div>
+      {% elif not request.args.get('wf') %}<div class="df-empty">No analysis yet. <b>Analyze</b> sends this case to the Coordinator agent, which delegates to the Case Management, Data and Image Analysis agents over A2A.</div>{% endif %}
+    </div>
+
+    <div class="df-card"><header><i class="bi bi-chat-square-text"></i>Reviewer notes <span class="count">({{ notes | length }})</span></header>
+      <form class="body border-bottom" method="post" action="{{ url_for('cases.note', case_id=c.case_id) }}">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <textarea class="form-control mb-2" name="note" rows="2" maxlength="2000" placeholder="Add a note as {{ reviewer }}…"></textarea>
+        <div class="d-flex gap-2 align-items-center">
+          <select class="form-select form-select-sm" name="decision" style="width:auto"><option value="">No decision</option>
+            <option value="AGREE">Agree with AI result</option><option value="DISAGREE">Disagree with AI result</option><option value="NEEDS_FOLLOWUP">Needs follow-up</option></select>
+          {% if analyses %}<select class="form-select form-select-sm" name="analysis_id" style="width:auto">{% for a in analyses %}<option value="{{ a.analysis_id }}">On analysis #{{ a.analysis_id }}</option>{% endfor %}</select>{% endif %}
+          <button class="btn btn-sm btn-primary ms-auto">Add note</button></div>
+      </form>
+      {% for n in notes %}<div class="body border-bottom"><b>{{ n.reviewer }}</b>{% if n.decision %} · <span class="badge text-bg-light border">{{ n.decision | replace('_', ' ') | title }}</span>{% endif %}
+        <span class="df-note ms-1">{{ n.created_at | when }}</span><div class="mt-1">{{ n.note_text }}</div></div>
+      {% else %}<div class="df-empty">No notes yet.</div>{% endfor %}
+    </div>
+  </div>
+
+  <div class="col-xl-4">
+    <div class="df-card"><header><i class="bi bi-clock-history"></i>Case history <span class="count">({{ history | length }})</span></header>
+      <ul class="df-timeline">{% for a in history %}<li>
+        {% if a.activity_type == 'STATUS_CHANGE' %}<b>Status:</b> {{ STATUS_LABELS.get(a.old_status) }} → {{ STATUS_LABELS.get(a.new_status) }}
+        {% else %}<b>{{ a.activity_type | replace('_', ' ') | title }}</b> · {{ a.detail }}{% endif %}
+        <div class="meta"><i class="bi {{ 'bi-robot' if 'Agent' in a.actor else 'bi-person' }}"></i> {{ a.actor }} · {{ a.created_at | when }}</div></li>{% endfor %}</ul>
+    </div>
+    <div class="df-card"><header><i class="bi bi-robot"></i>Agent steps <span class="count">({{ steps | length }})</span></header>
+      {% if steps %}<table class="df-table"><tbody>{% for s in steps %}<tr><td>{{ s.agent_name }}<div class="df-note">{{ s.tool_name or '' }}{% if s.a2a_task_id %} · task {{ s.a2a_task_id[:8] }}{% endif %}</div></td>
+        <td>{{ s.status | title }}</td><td class="text-end text-nowrap">{{ '%.0f' % s.duration_ms if s.duration_ms is not none }} ms</td></tr>{% endfor %}</tbody></table>
+      {% else %}<div class="df-empty">Agent steps appear here after an AI analysis.</div>{% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/workflow.js') }}"></script>{% endblock %}

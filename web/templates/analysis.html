@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% from "partials/macros.html" import klass with context %}
+{% block title %}AI analysis{% endblock %}
+{% block content %}
+<div class="df-head">
+  <div class="df-head-icon"><i class="bi bi-cpu"></i></div>
+  <div><div class="df-kicker">Coordinator · A2A agents · MCP tools · EfficientNet-B0</div><h1>AI analysis</h1></div>
+  <div class="actions df-note align-items-center">
+    {% for k, up in agents.items() %}<span class="df-status {{ 'CLOSED' if up else 'IN_REVIEW' }}">{{ {'data': 'DataAgent', 'classifier': 'ImageAnalysisAgent', 'case': 'CaseManagementAgent'}[k] }} {{ 'online' if up else 'offline' }}</span>{% endfor %}
+  </div>
+</div>
+<div class="df-tiles">
+  <div class="df-tile"><div class="label"><i class="bi bi-diagram-3"></i>Workflow runs</div><div class="value">{{ totals.runs | num }}</div></div>
+  <div class="df-tile"><div class="label"><i class="bi bi-check2-circle"></i>Completed</div><div class="value">{{ totals.ok | num }}</div>
+    <div class="sub">{{ totals.failed | num }} failed</div></div>
+  <div class="df-tile"><div class="label"><i class="bi bi-stopwatch"></i>Median run time</div>
+    <div class="value">{{ (totals.median_ms / 1000) | round(2) if totals.median_ms else '-' }}{% if totals.median_ms %} s{% endif %}</div><div class="sub">case open → result saved</div></div>
+</div>
+<div class="df-card"><header><i class="bi bi-diagram-3"></i>Recent workflow runs <span class="tools df-note">Start a run from a case's <b>Analyze</b> button</span></header>
+  {% if runs %}<table class="df-table"><thead><tr><th>Started</th><th>Case</th><th>Subject</th><th>Agent steps</th><th>Result</th><th class="text-end">Time</th><th>Workflow</th></tr></thead><tbody>
+  {% for r in runs %}<tr><td class="text-nowrap">{{ r.started | when }}</td>
+    <td>{% if r.case_id %}<a href="{{ url_for('cases.detail', case_id=r.case_id, wf=r.workflow_id) }}#workflow">{{ r.case_number }}</a>{% endif %}</td>
+    <td>{{ r.subject_id or '' }}</td><td>{{ r.agent_steps }}{% if r.denied %} · <span class="text-danger">{{ r.denied }} denied</span>{% endif %}</td>
+    <td>{% if r.status == 'COMPLETED' %}<span class="df-status CLOSED">Completed</span>{% elif r.status == 'FAILED' %}<span class="df-status IN_REVIEW">Failed</span>{% else %}<span class="df-status ANALYZING">Running</span>{% endif %}</td>
+    <td class="text-end">{{ '%.2f s' % (r.total_ms / 1000) if r.total_ms }}</td><td><code>{{ r.workflow_id }}</code></td></tr>{% endfor %}
+  </tbody></table>{% else %}<div class="df-empty">No runs yet. Open a case, attach an image and click <b>Analyze</b>.</div>{% endif %}
+</div>
+<div class="df-card"><header><i class="bi bi-images"></i>Latest analyses</header>
+  {% if analyses %}<div class="df-grid">{% for a in analyses %}
+    <a class="df-thumb" href="{{ url_for('cases.detail', case_id=a.case_id) if a.case_id else url_for('images.detail', image_id=a.image_id) }}">
+      {% if a.gradcam_path %}<img src="{{ a.gradcam_path | gradcam_url }}" alt="Grad-CAM for {{ a.image_id }}" loading="lazy">{% endif %}
+      <div class="cap"><b>{{ a.image_id }}</b>{{ klass(a.predicted_class) }}<br><span class="muted">p = {{ '%.4f' % a.malignant_probability }} · {{ a.case_number or '' }}</span></div></a>{% endfor %}</div>
+  {% else %}<div class="df-empty">No analyses yet.</div>{% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% from "partials/macros.html" import pager  with context %}
+{% block title %}Activity history{% endblock %}
+{% block content %}
+<div class="df-head">
+  <div class="df-head-icon activity"><i class="bi bi-clock-history"></i></div>
+  <div><div class="df-kicker">Audit trail written by database triggers</div><h1>Activity history</h1></div>
+</div>
+<div class="row g-3"><div class="col-xl-8">
+<div class="df-card">
+  <form class="df-filters" method="get">
+    <div><label>Event</label><select class="form-select" name="type"><option value="">All events</option>
+      {% for t in types %}<option value="{{ t }}" {{ 'selected' if f.type == t }}>{{ t | replace('_', ' ') | title }}</option>{% endfor %}</select></div>
+    <div><label>Actor</label><input class="form-control" name="actor" value="{{ f.actor }}" placeholder="person or agent"></div>
+    <div><button class="btn btn-primary btn-sm">Apply</button> <a class="btn btn-link btn-sm" href="{{ url_for('activity.index') }}">Reset</a></div>
+  </form>
+  <table class="df-table"><thead><tr><th>When</th><th>Case</th><th>Event</th><th>Detail</th><th>Actor</th></tr></thead><tbody>
+  {% for a in items %}<tr><td class="text-nowrap">{{ a.created_at | when }}</td>
+    <td><a href="{{ url_for('cases.detail', case_id=a.case_id) }}">{{ a.case_number }}</a></td>
+    <td>{{ a.activity_type | replace('_', ' ') | title }}</td>
+    <td>{% if a.activity_type == 'STATUS_CHANGE' %}{{ STATUS_LABELS.get(a.old_status) }} → {{ STATUS_LABELS.get(a.new_status) }}{% else %}{{ a.detail }}{% endif %}</td>
+    <td><i class="bi {{ 'bi-robot' if 'Agent' in a.actor else 'bi-person' }}"></i> {{ a.actor }}</td></tr>
+  {% else %}<tr><td colspan="5" class="df-empty">No activity yet.</td></tr>{% endfor %}
+  </tbody></table>
+  {{ pager(pg, 'activity.index') }}
+</div></div>
+<div class="col-xl-4"><div class="df-card"><header><i class="bi bi-robot"></i>Latest agent steps</header>
+  {% if steps %}<table class="df-table"><tbody>{% for s in steps %}<tr><td>{{ s.agent_name }}<div class="df-note">{{ s.mcp_server or '' }} {{ s.tool_name or '' }}</div></td>
+    <td>{{ s.case_number or '' }}</td><td>{{ s.status }}</td></tr>{% endfor %}</tbody></table>
+  {% else %}<div class="df-empty">No agent steps yet. They appear once AI analysis runs through the A2A agents.</div>{% endif %}
+</div></div></div>
+{% endblock %}

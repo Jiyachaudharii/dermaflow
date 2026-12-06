@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}New case{% endblock %}
+{% block content %}
+<div class="df-head">
+  <div class="df-head-icon case"><i class="bi bi-folder-plus"></i></div>
+  <div><div class="df-kicker">Cases</div><h1>Open a new case</h1></div>
+</div>
+<div class="row"><div class="col-lg-7">
+<div class="df-card"><div class="body">
+  <form method="post" action="{{ url_for('cases.new') }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <div class="mb-3"><label class="form-label">Research subject <span class="text-danger">*</span></label>
+      <input class="form-control" name="subject_id" value="{{ form.subject_id }}" placeholder="IP_7279968" required>
+      {% if subject %}<div class="form-text">{{ subject.sex }} · {{ subject.n_images }} images · {{ subject.n_lesions }} lesions · {{ subject.n_cases }} existing cases</div>{% endif %}</div>
+    <div class="mb-3"><label class="form-label">Title <span class="text-danger">*</span></label>
+      <input class="form-control" name="title" value="{{ form.title }}" maxlength="200" placeholder="e.g. Pigmented lesion, upper back - follow-up" required></div>
+    <div class="mb-3"><label class="form-label">Priority</label>
+      <select class="form-select" name="priority">{% for p in ['LOW','NORMAL','HIGH'] %}<option value="{{ p }}" {{ 'selected' if form.priority == p }}>{{ p | title }}</option>{% endfor %}</select></div>
+    <div class="mb-3"><label class="form-label">First image (optional)</label>
+      <input class="form-control" name="image_id" value="{{ form.image_id }}" placeholder="ISIC_2637011">
+      <div class="form-text">Must belong to the same subject. You can attach images later too.</div></div>
+    <button class="btn btn-primary">Open case</button>
+    <a class="btn btn-link" href="{{ url_for('cases.index') }}">Cancel</a>
+  </form>
+</div></div></div>
+<div class="col-lg-5"><div class="df-card"><header><i class="bi bi-info-circle"></i>How cases work</header><div class="body df-note">
+  A case tracks one lesion of a research subject: attach dermoscopic images, run the AI analysis (agents, coming next),
+  record reviewer notes, and close it. Every step is written to the case history by the database, with your name
+  ({{ reviewer }}) or the agent that acted.</div></div></div>
+</div>
+{% endblock %}

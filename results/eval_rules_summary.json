@@ -1,0 +1,54 @@
+{
+  "router": "rules",
+  "model": null,
+  "n": 95,
+  "tool_choice_acc": 0.968,
+  "arg_acc_given_tool": 1.0,
+  "answer_acc": 0.968,
+  "hallucination_rate": 0.032,
+  "by_category": {
+    "dataset_stats": {
+      "n": 8,
+      "tool_choice_acc": 1.0,
+      "answer_acc": 1.0,
+      "hallucination_rate": 0.0
+    },
+    "get_patient_lesions": {
+      "n": 14,
+      "tool_choice_acc": 1.0,
+      "answer_acc": 1.0,
+      "hallucination_rate": 0.0
+    },
+    "out_of_scope": {
+      "n": 10,
+      "tool_choice_acc": 0.7,
+      "answer_acc": 0.7,
+      "hallucination_rate": 0.3
+    },
+    "patient_outlier_score": {
+      "n": 14,
+      "tool_choice_acc": 1.0,
+      "answer_acc": 1.0,
+      "hallucination_rate": 0.0
+    },
+    "predict_lesion": {
+      "n": 14,
+      "tool_choice_acc": 1.0,
+      "answer_acc": 1.0,
+      "hallucination_rate": 0.0
+    },
+    "query_metadata": {
+      "n": 35,
+      "tool_choice_acc": 1.0,
+      "answer_acc": 1.0,
+      "hallucination_rate": 0.0
+    }
+  },
+  "latency_ms": {
+    "a2a_median": 4.65,
+    "direct_mcp_median": 2.6500000000000004,
+    "a2a_overhead_median": 1.8,
+    "route_median": 0.0,
+    "total_median": 4.5
+  }
+}

@@ -1,0 +1,46 @@
+# DermaFlow: Oracle Database 23ai Free + the DermaFlow app (web UI, A2A agents, MCP servers).
+#
+#   docker compose up --build        then open http://localhost:5051
+#
+# First start takes a few minutes (Oracle creates its database, then the app builds the
+# schema and loads the SIIM-ISIC metadata). Later starts take about 30 seconds.
+# Everything listens on localhost only. Passwords below are local-only defaults; put your
+# own in a .env file (see .env.example) to override them.
+services:
+  oracle:
+    image: gvenzl/oracle-free:23-slim
+    ports:
+      - "127.0.0.1:${DERMAFLOW_DB_PORT:-1522}:1521"
+    environment:
+      ORACLE_PASSWORD: ${ORACLE_SYS_PASSWORD:-DermaFlowSys_local1}
+      APP_USER: ${ORACLE_USER:-dermaflow}
+      APP_USER_PASSWORD: ${ORACLE_PASSWORD:-DermaFlow_local1}
+      TZ: ${TZ:-America/New_York}
+    volumes:
+      - oracle-data:/opt/oracle/oradata
+    healthcheck:
+      test: ["CMD", "healthcheck.sh"]
+      interval: 10s
+      timeout: 5s
+      retries: 60
+      start_period: 60s
+
+  app:
+    build: .
+    depends_on:
+      oracle:
+        condition: service_healthy
+    environment:
+      ORACLE_USER: ${ORACLE_USER:-dermaflow}
+      ORACLE_PASSWORD: ${ORACLE_PASSWORD:-DermaFlow_local1}
+      ORACLE_DSN: oracle:1521/FREEPDB1
+      FLASK_SECRET_KEY: ${FLASK_SECRET_KEY:-}
+      TZ: ${TZ:-America/New_York}
+    ports:
+      - "127.0.0.1:${DERMAFLOW_WEB_PORT:-5051}:5051"
+    volumes:
+      - dermaflow-var:/app/var
+
+volumes:
+  oracle-data:
+  dermaflow-var:

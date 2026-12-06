@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}DermaFlow{% endblock %} · DermaFlow</title>
+  <link rel="icon" href="{{ url_for('static', filename='img/favicon.svg') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/bootstrap/bootstrap.min.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/bootstrap-icons/bootstrap-icons.min.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+</head>
+<body>
+{% set nav = request.blueprint %}
+<header class="df-topbar">
+  <a class="df-brand" href="{{ url_for('dashboard.index') }}">
+    <span class="df-logo"><i class="bi bi-bullseye"></i></span> DermaFlow
+    <span class="df-env">Research environment</span>
+  </a>
+  <form class="df-search" action="{{ url_for('images.index') }}" method="get" role="search">
+    <i class="bi bi-search"></i>
+    <input name="q" placeholder="Find an image ID, e.g. ISIC_2637011" aria-label="Find an image by ID">
+  </form>
+  <form class="df-user" action="{{ url_for('set_reviewer') }}" method="post">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <i class="bi bi-person-circle"></i>
+    <input name="reviewer" value="{{ reviewer }}" aria-label="Acting as" title="Your name on case history">
+  </form>
+</header>
+
+<div class="df-shell">
+  <nav class="df-side" aria-label="Main">
+    <a class="{{ 'active' if nav == 'dashboard' }}" href="{{ url_for('dashboard.index') }}"><i class="bi bi-grid-1x2"></i>Dashboard</a>
+    <a class="{{ 'active' if nav == 'profiles' }}" href="{{ url_for('profiles.index') }}"><i class="bi bi-people"></i>Research profiles</a>
+    <a class="{{ 'active' if nav == 'cases' }}" href="{{ url_for('cases.index') }}"><i class="bi bi-folder2-open"></i>Cases</a>
+    <a class="{{ 'active' if nav == 'images' }}" href="{{ url_for('images.index') }}"><i class="bi bi-images"></i>Image library</a>
+    <a class="{{ 'active' if nav == 'analysis' }}" href="{{ url_for('analysis.index') }}"><i class="bi bi-cpu"></i>AI analysis</a>
+    <a class="{{ 'active' if nav == 'activity' }}" href="{{ url_for('activity.index') }}"><i class="bi bi-clock-history"></i>Activity history</a>
+    <a class="{{ 'active' if nav == 'reports' }}" href="{{ url_for('reports.index') }}"><i class="bi bi-bar-chart-line"></i>Reports</a>
+    <div class="df-side-foot">SIIM-ISIC 2020 · ISIC Archive<br>Research use only</div>
+  </nav>
+
+  <main class="df-main">
+    {% with msgs = get_flashed_messages(with_categories=true) %}
+      {% for cat, m in msgs %}
+        <div class="alert alert-{{ cat }} alert-dismissible fade show py-2" role="alert">{{ m }}
+          <button type="button" class="btn-close py-2" data-bs-dismiss="alert" aria-label="Close"></button></div>
+      {% endfor %}
+    {% endwith %}
+    {% block content %}{% endblock %}
+    <footer class="df-foot">{{ DISCLAIMER }} DermaFlow is a research prototype, not a medical device.
+      Images: ISIC Archive (CC BY / CC BY-NC, attribution on each image).</footer>
+  </main>
+</div>
+<script src="{{ url_for('static', filename='vendor/bootstrap/bootstrap.bundle.min.js') }}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

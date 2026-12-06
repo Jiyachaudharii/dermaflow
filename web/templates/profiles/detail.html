@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% from "partials/macros.html" import status, klass, thumb  with context %}
+{% block title %}{{ s.subject_id }}{% endblock %}
+{% block content %}
+<div class="df-head">
+  <div class="df-head-icon subject"><i class="bi bi-person"></i></div>
+  <div><div class="df-kicker">Research profile · {{ s.dataset_source }}</div><h1>{{ s.subject_id }}</h1>
+    <div class="df-facts"><div>Sex<b>{{ s.sex }}</b></div>
+      <div>Age range<b>{% if s.age_min %}{{ s.age_min }}{% if s.age_max != s.age_min %}–{{ s.age_max }}{% endif %}{% else %}unknown{% endif %}</b></div>
+      <div>Images<b>{{ s.n_images }}</b></div><div>Lesions<b>{{ s.n_lesions }}</b></div><div>Cases<b>{{ s.n_cases }}</b></div></div></div>
+  <div class="actions"><a class="btn btn-primary btn-sm" href="{{ url_for('cases.new', subject_id=s.subject_id) }}"><i class="bi bi-plus-lg"></i> New case</a></div>
+</div>
+<div class="df-card">
+  <header><i class="bi bi-folder2-open"></i>Cases <span class="count">({{ cases | length }})</span></header>
+  {% if cases %}<table class="df-table"><thead><tr><th>Case</th><th>Title</th><th>Images</th><th>Latest result</th><th>Status</th><th>Updated</th></tr></thead><tbody>
+  {% for c in cases %}<tr><td><a href="{{ url_for('cases.detail', case_id=c.case_id) }}">{{ c.case_number }}</a></td><td>{{ c.title }}</td>
+    <td>{{ c.n_images }}</td><td>{{ klass(c.latest_class) }}</td><td>{{ status(c.status) }}</td><td>{{ c.updated_at | when }}</td></tr>{% endfor %}
+  </tbody></table>{% else %}<div class="df-empty">No cases for this subject yet.</div>{% endif %}
+</div>
+<div class="df-card">
+  <header><i class="bi bi-images"></i>Images <span class="count">({{ images | length }})</span>
+    <span class="tools df-note">{% for k, v in sites.items() %}{{ k }} {{ v }}{{ ' · ' if not loop.last }}{% endfor %}</span></header>
+  <div class="df-grid">{% for i in images %}{{ thumb(i) }}{% endfor %}</div>
+</div>
+{% endblock %}

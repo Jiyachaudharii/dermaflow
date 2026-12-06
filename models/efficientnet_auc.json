@@ -1,0 +1,30 @@
+{
+  "model": "efficientnet_b0",
+  "img_size": 256,
+  "epochs": 5,
+  "oof_auc": 0.8865,
+  "folds": {
+    "0": {
+      "last_epoch_auc": 0.8638,
+      "best_epoch_auc_for_reference": 0.8638
+    },
+    "1": {
+      "last_epoch_auc": 0.8764,
+      "best_epoch_auc_for_reference": 0.8764
+    },
+    "2": {
+      "last_epoch_auc": 0.8907,
+      "best_epoch_auc_for_reference": 0.8907
+    },
+    "3": {
+      "last_epoch_auc": 0.905,
+      "best_epoch_auc_for_reference": 0.905
+    },
+    "4": {
+      "last_epoch_auc": 0.8985,
+      "best_epoch_auc_for_reference": 0.9049
+    }
+  },
+  "fold_auc_mean": 0.8869,
+  "fold_auc_std": 0.015
+}

@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% from "partials/macros.html" import pager, status, klass  with context %}
+{% block title %}Cases{% endblock %}
+{% block content %}
+<div class="df-head">
+  <div class="df-head-icon case"><i class="bi bi-folder2-open"></i></div>
+  <div><div class="df-kicker">Skin lesion cases</div><h1>Cases</h1></div>
+  <div class="actions"><a class="btn btn-primary btn-sm" href="{{ url_for('cases.new') }}"><i class="bi bi-plus-lg"></i> New case</a></div>
+</div>
+<div class="df-card">
+  <form class="df-filters" method="get">
+    <div><label>Search</label><input class="form-control" name="q" value="{{ f.q }}" placeholder="Case number, subject or title"></div>
+    <div><label>Status</label><select class="form-select" name="status"><option value="">All statuses</option>
+      {% for s in STATUS_FLOW %}<option value="{{ s }}" {{ 'selected' if f.status == s }}>{{ STATUS_LABELS[s] }} ({{ counts.get(s, 0) }})</option>{% endfor %}</select></div>
+    <div><button class="btn btn-primary btn-sm">Apply</button> <a class="btn btn-link btn-sm" href="{{ url_for('cases.index') }}">Reset</a></div>
+  </form>
+  <table class="df-table"><thead><tr><th>Case</th><th>Subject</th><th>Lesion / site</th><th>Images</th><th>Latest result</th><th>Priority</th><th>Status</th><th>Updated</th></tr></thead><tbody>
+  {% for c in items %}<tr>
+    <td><a href="{{ url_for('cases.detail', case_id=c.case_id) }}"><b>{{ c.case_number }}</b></a><div class="df-note">{{ c.title }}</div></td>
+    <td><a href="{{ url_for('profiles.detail', subject_id=c.subject_id) }}">{{ c.subject_id }}</a></td>
+    <td>{{ c.lesion_id or '-' }}<div class="df-note">{{ c.anatom_site or '' }}</div></td>
+    <td>{{ c.n_images }}</td><td>{{ klass(c.latest_class) }}</td><td>{{ c.priority | title }}</td><td>{{ status(c.status) }}</td><td>{{ c.updated_at | when }}</td></tr>
+  {% else %}<tr><td colspan="8" class="df-empty">No cases yet. <a href="{{ url_for('cases.new') }}">Open the first case</a> or start from a research profile.</td></tr>{% endfor %}
+  </tbody></table>
+  {{ pager(pg, 'cases.index') }}
+</div>
+{% endblock %}

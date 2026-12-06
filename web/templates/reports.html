@@ -1,0 +1,142 @@
+{% extends "base.html" %}
+{% from "partials/macros.html" import status, klass with context %}
+{% macro rate(v) %}{{ '-' if v is none else ('%.1f%%' % (v * 100)) }}{% endmacro %}
+{% macro ci(v) %}{% if v %}<span class="df-note">95% CI {{ '%.3f' % v[0] }}–{{ '%.3f' % v[1] }}</span>{% endif %}{% endmacro %}
+{% block title %}Reports{% endblock %}
+{% block content %}
+<div class="df-head">
+  <div class="df-head-icon"><i class="bi bi-bar-chart-line"></i></div>
+  <div><div class="df-kicker">{% if exp %}Experiments E1–E4 · run {{ exp.generated }} · seed {{ exp.seed }}{% else %}Experiments not run yet{% endif %}</div><h1>Reports</h1></div>
+  <div class="actions">{% if exp %}<a class="btn btn-outline-secondary btn-sm" href="{{ url_for('reports.download') }}"><i class="bi bi-download"></i> Results JSON</a>{% endif %}</div>
+</div>
+
+{% if exp %}
+{% set m = exp.E1.efficientnet_b0 %}{% set md = exp.E1.metadata_logreg %}
+<h2 class="df-section">E1 · Classifier baseline <span class="df-note">EfficientNet-B0, {{ exp.E1.n_images | num }} out-of-fold scores, {{ exp.E1.n_patients | num }} patients, {{ exp.E1.n_malignant }} malignant ({{ rate(exp.E1.prevalence) }})</span></h2>
+<div class="df-tiles">
+  <div class="df-tile"><div class="label"><i class="bi bi-activity"></i>ROC-AUC</div><div class="value">{{ '%.4f' % m.roc_auc }}</div><div class="sub">{{ ci(m.ci95.roc_auc) }}</div></div>
+  <div class="df-tile"><div class="label"><i class="bi bi-activity"></i>PR-AUC</div><div class="value">{{ '%.4f' % m.pr_auc }}</div><div class="sub">{{ ci(m.ci95.pr_auc) }} · chance {{ '%.3f' % exp.E1.prevalence }}</div></div>
+  <div class="df-tile"><div class="label"><i class="bi bi-bullseye"></i>Sensitivity</div><div class="value">{{ rate(m.threshold_cross_validated.sensitivity) }}</div><div class="sub">cross-validated threshold</div></div>
+  <div class="df-tile"><div class="label"><i class="bi bi-shield-check"></i>Specificity</div><div class="value">{{ rate(m.threshold_cross_validated.specificity) }}</div><div class="sub">cross-validated threshold</div></div>
+</div>
+<div class="row g-3">
+  <div class="col-lg-5">
+    <div class="df-card h-100"><header><i class="bi bi-graph-up"></i>ROC curve
+      <span class="tools"><a class="df-tablelink" data-bs-toggle="collapse" href="#tbl-roc">Table view</a></span></header>
+      <div class="body">
+        <div class="df-chart" style="height:300px"><canvas id="chart-roc" role="img" aria-label="ROC curves for EfficientNet-B0 and the metadata baseline"></canvas></div>
+        <div class="collapse mt-2" id="tbl-roc"><table class="df-table"><thead><tr><th>Model</th><th class="text-end">ROC-AUC</th><th class="text-end">PR-AUC</th></tr></thead><tbody>
+          <tr><td>EfficientNet-B0 (image)</td><td class="text-end">{{ '%.4f' % m.roc_auc }}</td><td class="text-end">{{ '%.4f' % m.pr_auc }}</td></tr>
+          <tr><td>Logistic regression (metadata only)</td><td class="text-end">{{ '%.4f' % md.roc_auc }}</td><td class="text-end">{{ '%.4f' % md.pr_auc }}</td></tr></tbody></table></div>
+      </div></div>
+  </div>
+  <div class="col-lg-7">
+    <div class="df-card h-100"><header><i class="bi bi-table"></i>Metrics at the decision threshold</header>
+      <table class="df-table"><thead><tr><th>Model · threshold</th><th class="text-end">Sens.</th><th class="text-end">Spec.</th><th class="text-end">Precision</th><th class="text-end">F1</th></tr></thead><tbody>
+        {% for label, r in [("EfficientNet-B0 · cross-validated", m.threshold_cross_validated),
+                            ("EfficientNet-B0 · Youden on all OOF", m.threshold_youden_all_oof),
+                            ("Metadata only · cross-validated", md.threshold_cross_validated)] %}
+        <tr><td>{{ label }}</td><td class="text-end">{{ rate(r.sensitivity) }}</td><td class="text-end">{{ rate(r.specificity) }}</td>
+          <td class="text-end">{{ rate(r.precision) }}</td><td class="text-end">{{ '%.3f' % r.f1 }}</td></tr>{% endfor %}</tbody></table>
+      <div class="body df-note">
+        <b>Cross-validated</b>: each fold's threshold is chosen on the other four folds, then applied to that fold (honest estimate).
+        <b>Youden on all OOF</b> chooses one threshold ({{ '%.5f' % m.threshold_youden_all_oof.threshold }}) on the same scores it is scored on, so it is slightly optimistic; DermaFlow uses it as the operating threshold.
+        Precision is low because malignant lesions are rare ({{ rate(exp.E1.prevalence) }}).
+        Fold AUCs: {% for f, v in m.fold_auc.items() %}{{ '%.3f' % v }}{{ ', ' if not loop.last }}{% endfor %}. CIs: {{ exp.E1.bootstrap.replicates }} bootstrap resamples of patients.
+      </div></div>
+  </div>
+</div>
+
+<h2 class="df-section">E2 vs E3 · Single agent vs multi-agent <span class="df-note">same {{ exp.sample.n_images }} images ({{ exp.sample.malignant }} malignant, one per patient), the same four-step Analyze task</span></h2>
+<div class="row g-3">
+  <div class="col-lg-7">
+    <div class="df-card h-100"><header><i class="bi bi-diagram-3"></i>Workflow results</header>
+      <table class="df-table"><thead><tr><th>Metric</th><th class="text-end">E2 · single agent</th><th class="text-end">E3 · multi-agent (A2A)</th></tr></thead><tbody>
+        <tr><td>Task completion rate</td><td class="text-end">{{ rate(exp.E2.task_completion_rate) }}</td><td class="text-end">{{ rate(exp.E3.task_completion_rate) }}</td></tr>
+        <tr><td>Tool execution success</td><td class="text-end">{{ rate(exp.E2.tool_execution_success_rate) }}</td><td class="text-end">{{ rate(exp.E3.tool_execution_success_rate) }}</td></tr>
+        <tr><td>MCP tool calls</td><td class="text-end">{{ exp.E2.tool_calls | num }}</td><td class="text-end">{{ exp.E3.tool_calls | num }}</td></tr>
+        <tr><td>Median time per case</td><td class="text-end">{{ exp.E2.latency_ms.median }} ms</td><td class="text-end">{{ exp.E3.latency_ms.median }} ms</td></tr>
+        <tr><td>90th percentile time</td><td class="text-end">{{ exp.E2.latency_ms.p90 }} ms</td><td class="text-end">{{ exp.E3.latency_ms.p90 }} ms</td></tr>
+        <tr><td>A2A tasks / coordination failures</td><td class="text-end">-</td><td class="text-end">{{ exp.E3.a2a_tasks | num }} / {{ exp.E3.coordination_failures }}</td></tr>
+      </tbody></table>
+      <div class="body df-note">E3's extra time is the A2A hops plus writing one audit row per agent step; most of each run is image download and inference, which both share.</div>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="df-card h-100"><header><i class="bi bi-check2-all"></i>Same answers?</header>
+      <div class="body"><dl class="df-dl">
+        <dt>Identical predictions E2 = E3</dt><dd>{{ rate(exp.E2_E3_agreement.identical_predictions) }}</dd>
+        <dt>Max difference from stored OOF score</dt><dd>{{ exp.E2_E3_agreement.max_abs_diff_vs_stored_oof }}</dd>
+        <dt>Correct class on this sample</dt><dd>{{ rate(exp.E2_E3_agreement.accuracy_on_sample_at_threshold) }} <span class="df-note">(balanced sample, not the 1.8% real rate)</span></dd></dl>
+        <div class="df-note mt-2">The architecture changes how work is routed and recorded, not the model's output.</div></div></div>
+  </div>
+</div>
+
+<h2 class="df-section">E4 · Audit trail and access control</h2>
+<div class="row g-3">
+  <div class="col-lg-8">
+    <div class="df-card h-100"><header><i class="bi bi-journal-check"></i>Persistence and history checks</header>
+      <table class="df-table"><thead><tr><th>Check (share of completed runs)</th><th class="text-end">E2</th><th class="text-end">E3</th></tr></thead><tbody>
+        {% for k, label in [("history_complete", "Case history complete"), ("image_case_association", "Analysis linked to the right case and image"),
+                            ("result_persisted", "Saved score matches the model output"), ("status_transitions_valid", "Status path valid (attached → analyzing → analyzed)"),
+                            ("agent_steps_logged", "Every agent step logged in order"), ("a2a_task_ids_recorded", "A2A task id recorded for every step")] %}
+        <tr><td>{{ label }}</td><td class="text-end">{{ rate(exp.E4.E2[k]) }}</td><td class="text-end">{{ rate(exp.E4.E3[k]) }}</td></tr>{% endfor %}
+        <tr class="df-subhead"><td colspan="3">Injected failures ({{ exp.E4.E3.injected_failures.n }} per architecture: image not attached, case closed)</td></tr>
+        {% for k, label in [("correctly_rejected", "Rejected"), ("status_unchanged", "Case status left unchanged"), ("no_analysis_saved", "No analysis written")] %}
+        <tr><td>{{ label }}</td><td class="text-end">{{ rate(exp.E4.E2.injected_failures[k]) }}</td><td class="text-end">{{ rate(exp.E4.E3.injected_failures[k]) }}</td></tr>{% endfor %}
+      </tbody></table>
+      <div class="body df-note">The single agent writes the same case history (database triggers) but has no per-step agent log or task ids, so a failed run can't be traced to a step.</div>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    {% set ua = exp.E4.unauthorized_access %}
+    <div class="df-card h-100"><header><i class="bi bi-shield-lock"></i>Unauthorized tool access</header>
+      <div class="body">
+        <div class="df-big">{{ ua.denied }} <span>of {{ ua.attempts }} denied</span></div>
+        <div class="df-note mb-2">Each agent asked for every MCP tool outside its allowlist, plus ground-truth labels.</div>
+        <table class="df-table"><tbody>{% for a, n in ua.by_agent | dictsort %}<tr><td>{{ a }}</td><td class="text-end">{{ n }} probes</td></tr>{% endfor %}</tbody></table>
+      </div></div>
+  </div>
+</div>
+{% else %}
+<div class="df-card"><div class="df-empty">No experiment results yet. Run <code>python eval/experiments.py</code>, then reload.</div></div>
+{% endif %}
+
+<h2 class="df-section">Operations <span class="df-note">live from the case database</span></h2>
+<div class="df-tiles">
+  <div class="df-tile"><div class="label"><i class="bi bi-cpu"></i>Analyses saved</div><div class="value">{{ totals.analyses | num }}</div><div class="sub">{{ totals.images | num }} image{{ "s" if totals.images != 1 }} · {{ totals.cases | num }} case{{ "s" if totals.cases != 1 }}</div></div>
+  <div class="df-tile"><div class="label"><i class="bi bi-exclamation-triangle"></i>Flagged malignant</div><div class="value">{{ totals.malignant | num }}</div><div class="sub">at the decision threshold</div></div>
+  <div class="df-tile"><div class="label"><i class="bi bi-hourglass-split"></i>Awaiting review</div><div class="value">{{ awaiting | length }}</div><div class="sub">analyzed or in review</div></div>
+</div>
+<div class="row g-3">
+  <div class="col-lg-6">
+    <div class="df-card h-100"><header><i class="bi bi-bar-chart"></i>Analyses per day
+      <span class="tools"><a class="df-tablelink" data-bs-toggle="collapse" href="#tbl-vol">Table view</a></span></header>
+      <div class="body">{% if volume %}
+        <div class="df-chart"><canvas id="chart-volume" role="img" aria-label="Bar chart of analyses saved per day"></canvas></div>
+        <div class="collapse mt-2" id="tbl-vol"><table class="df-table"><thead><tr><th>Day</th><th class="text-end">Analyses</th><th class="text-end">Malignant</th></tr></thead>
+          <tbody>{% for r in volume %}<tr><td>{{ r.label }}</td><td class="text-end">{{ r.n }}</td><td class="text-end">{{ r.malignant }}</td></tr>{% endfor %}</tbody></table></div>
+      {% else %}<div class="df-empty">No analyses yet.</div>{% endif %}</div></div>
+  </div>
+  <div class="col-lg-6">
+    <div class="df-card h-100"><header><i class="bi bi-robot"></i>Agent statistics</header>
+      {% if agents %}<table class="df-table"><thead><tr><th>Agent</th><th class="text-end">Steps</th><th class="text-end">Failed</th><th class="text-end">Denied</th><th class="text-end">Median</th></tr></thead><tbody>
+        {% for a in agents %}<tr><td>{{ a.agent_name }}</td><td class="text-end">{{ a.steps | num }}</td><td class="text-end">{{ a.failed }}</td><td class="text-end">{{ a.denied }}</td>
+          <td class="text-end">{{ a.median_ms if a.median_ms is not none else '-' }} ms</td></tr>{% endfor %}</tbody></table>
+      {% else %}<div class="df-empty">No agent activity yet.</div>{% endif %}</div>
+  </div>
+</div>
+<div class="df-card"><header><i class="bi bi-hourglass-split"></i>Cases awaiting review <span class="count">(oldest first)</span></header>
+  {% if awaiting %}<table class="df-table"><thead><tr><th>Case</th><th>Title</th><th>Subject</th><th>Status</th><th>Latest result</th><th>Updated</th></tr></thead><tbody>
+    {% for c in awaiting %}<tr><td><a href="{{ url_for('cases.detail', case_id=c.case_id) }}">{{ c.case_number }}</a></td><td>{{ c.title }}</td><td>{{ c.subject_id }}</td>
+      <td>{{ status(c.status) }}</td><td>{{ klass(c.latest_class, c.latest_probability) }}</td><td class="text-nowrap">{{ c.updated_at | when }}</td></tr>{% endfor %}</tbody></table>
+  {% else %}<div class="df-empty">Nothing waiting for review.</div>{% endif %}
+</div>
+{% if exp %}<script type="application/json" id="data-roc">{{ {"eff": exp.E1.efficientnet_b0.roc_curve, "meta": exp.E1.metadata_logreg.roc_curve,
+  "eff_auc": exp.E1.efficientnet_b0.roc_auc, "meta_auc": exp.E1.metadata_logreg.roc_auc} | tojson }}</script>{% endif %}
+<script type="application/json" id="data-volume">{{ volume | tojson }}</script>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='vendor/chartjs/chart.umd.min.js') }}"></script>
+<script src="{{ url_for('static', filename='js/reports.js') }}"></script>
+{% endblock %}
